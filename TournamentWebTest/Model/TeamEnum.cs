@@ -43,6 +43,9 @@ namespace TournamentWebTest.Model
         [Description("f8696a58-4748-4048-9b89-a5ed8d6aab94")]
         FC_Basel,
 
+        [Description("6465458d-8bcf-48a9-8016-a1d179421699")]
+        FC_Augsburg,
+
         [Description("8d88575e-a83b-4d69-b8b8-a45ed72f1bad")]
         FC_Bayern_Muenchen,
 
@@ -76,14 +79,32 @@ namespace TournamentWebTest.Model
         [Description("22cee8a5-db9a-497f-9330-f1ee5956e3d3")]
         RB_Leipzig,
 
+        [Description("1f2416f8-e19a-4d7e-b6b2-bbbc6335ce29")]
+        SK_Dynamo_Budweis,
+
         [Description("8a37758e-10cb-4df2-96f7-2b3424257180")]
         Red_Bull_Akademie,
 
         [Description("39ac47cc-9c50-4181-8a25-6c54d010162e")]
         Schubert,
 
+        [Description("f67a5da5-8dd0-4828-96d5-2894e5992a0e")]
+        SGM_Altenmünster_Onolzheim,
+
+        [Description("8e2d5e4d-1149-4cf3-98a9-de370a3d5a99")]
+        SGM_Bühlertann_Bühlerzell,
+
+        [Description("9f8a4051-24be-4884-a291-60f26033fdfa")]
+        SGM_Sulzdorf_Tüngental,
+
         [Description("3c98de95-ec1b-486a-8dc8-71e98b76099a")]
         Sport_Lisboa_e_Benfica,
+
+        [Description("da765550-d3da-43bb-a650-1d3a745f7ff1")]
+        SpVgg_Satteldorf,
+
+        [Description("22f7c821-2763-48a5-9e9b-8727ca98458f")]
+        SSV_Stimpfach,
 
         [Description("2aa08a14-e550-44c7-9cd6-75ccd9922945")]
         SSV_Ulm_1846,
@@ -97,8 +118,14 @@ namespace TournamentWebTest.Model
         [Description("074e7a8e-d7cb-4279-b93f-c1691769f7e2")]
         TSG_1899_Hoffenheim,
 
+        [Description("c533374c-1eb5-4cf1-8fd4-1c69b89cfbd0")]
+        TSG_Kirchberg_Jagst,
+
         [Description("86ccfd61-edda-41d2-90de-9c68849b863e")]
         TSV_Ilshofen,
+
+        [Description("48721028-881c-4e76-9fe2-8c649fdad175")]
+        TSV_Crailsheim,
 
         [Description("936119e4-8ab7-4224-993d-efc8de453771")]
         VfB_Stuttgart,

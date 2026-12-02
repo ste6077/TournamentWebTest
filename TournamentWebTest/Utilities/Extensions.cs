@@ -61,7 +61,8 @@ namespace TournamentWebTest.Utilities
                     Draws = p.Statistics.Draw,
                     Losses = p.Statistics.Loss,
                     GoalsFor = p.Statistics.GoalsFor,
-                    GoalsAgainst = p.Statistics.GoalsAgainst
+                    GoalsAgainst = p.Statistics.GoalsAgainst,
+                    Points = p.Statistics.Points
                 });
             }
         }

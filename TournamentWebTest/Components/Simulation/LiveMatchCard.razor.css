@@ -1,0 +1,106 @@
+.live-card {
+    border-radius: 1rem;
+    overflow: hidden;
+}
+
+.live-card-header {
+    background: linear-gradient(90deg, #052767, #3a0647);
+    color: #fff;
+    border: 0;
+}
+
+.scoreboard {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 1rem;
+    padding: .5rem 0 1rem;
+}
+
+.team {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    min-width: 0;
+}
+
+.team-logo {
+    width: 84px;
+    height: 84px;
+    object-fit: contain;
+    border-radius: .75rem;
+    background: #f8f9fa;
+    padding: .35rem;
+}
+
+.team-name {
+    margin-top: .5rem;
+    font-weight: 600;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.score-center {
+    text-align: center;
+}
+
+.score {
+    font-size: 3.5rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.score-sep {
+    color: #adb5bd;
+    margin: 0 .35rem;
+}
+
+.clock {
+    display: inline-block;
+    margin-top: .5rem;
+    padding: .2rem .8rem;
+    border-radius: 999px;
+    background: #212529;
+    color: #fff;
+    font-family: SFMono-Regular, Consolas, monospace;
+    font-size: 1.25rem;
+}
+
+.clock-running {
+    background: #dc3545;
+    animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    50% { opacity: .75; }
+}
+
+.penalties {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-top: .5rem;
+    min-height: 1.4rem;
+}
+
+.result-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+
+.result-input {
+    width: 70px;
+    text-align: center;
+}
+
+@media (max-width: 575.98px) {
+    .score { font-size: 2.4rem; }
+    .team-logo { width: 56px; height: 56px; }
+}

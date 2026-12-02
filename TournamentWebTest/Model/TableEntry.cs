@@ -12,7 +12,12 @@ namespace TournamentWebTest.Model
         public int Losses { get; set; }
         public int GoalsFor { get; set; }
         public int GoalsAgainst { get; set; }
-        public int Points => Wins * 3 + Draws;
+
+        /// <summary>Punkte laut Library-Statistik</summary>
+        public int Points { get; set; }
+
+        public int GoalDifference => GoalsFor - GoalsAgainst;
+        public string GoalsText => $"{GoalsFor}:{GoalsAgainst}";
         public Team? Team { get; set; }
     }
 }

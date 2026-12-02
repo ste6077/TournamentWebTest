@@ -1,18 +1,16 @@
 ﻿@page "/"
-
-@using System.ComponentModel.DataAnnotations
-@using TournamentWebTest.Services
-@inject TeamService TeamService
+@using TournamentWebTest.Components
 
 <PageTitle>Home</PageTitle>
 
-<h1>Am Anfang dauert es ein bisschen bis die Teams geladen wurden.. danach sind die Turniertests verfügbar.. evtl mehrmals auf den Reiter links drücken bis die Spiele erscheinen</h1>
+<h1 class="h3 mt-3">TournamentWebTest</h1>
+<p class="text-muted">Testumgebung zur Simulation der Turniere aus der TournamentLibrary.</p>
 
-
-@code{
-
-    protected override async Task OnInitializedAsync()
-    {
-        await TeamService.LoadTeamsAsync();
-    }
-}
+<div style="max-width: 520px;">
+    <TeamsLoadedGate>
+        <div class="alert alert-success d-flex align-items-center justify-content-between mb-0">
+            <span>Alle Teams sind geladen – die Simulation ist bereit.</span>
+            <a class="btn btn-sm btn-success" href="simulation-pro">Zur Simulation</a>
+        </div>
+    </TeamsLoadedGate>
+</div>

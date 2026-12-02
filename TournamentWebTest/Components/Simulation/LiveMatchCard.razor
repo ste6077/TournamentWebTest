@@ -1,0 +1,143 @@
+@using TournamentLibrary.Matches
+@using TournamentLibrary.TimePenalties
+@using TournamentWebTest.Services
+@using TournamentWebTest.Utilities
+@implements IDisposable
+@inject SimulationSessionService Session
+
+<div class="card live-card shadow-sm border-0">
+    <div class="card-header live-card-header d-flex flex-wrap align-items-center gap-2">
+        <span class="badge rounded-pill text-bg-light">Ablauf @(Match?.ScheduleNumber.ToString() ?? "–")</span>
+        <span class="badge rounded-pill text-bg-light">Spiel @(Match?.FixtureNumberAsText ?? "–")</span>
+        <span class="badge rounded-pill text-bg-light">@(Match?.GroupName ?? "–")</span>
+        <span class="ms-auto badge rounded-pill @StateBadgeClass">@(Match?.StateGermanText ?? "Kein Spiel")</span>
+    </div>
+
+    <div class="card-body">
+        @if (Match == null)
+        {
+            <div class="text-center text-muted py-4">
+                Kein aktuelles Spiel gesetzt.
+                <div class="mt-2">
+                    <button class="btn btn-primary btn-sm" disabled="@(!Session.HasTournament)" @onclick="Session.NextMatch">Nächstes Spiel setzen</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="scoreboard">
+                <div class="team team-a">
+                    <img src="@_logoA" alt="" class="team-logo" />
+                    <div class="team-name" title="@Match.NameTeamA">@Match.NameTeamA</div>
+                </div>
+
+                <div class="score-center">
+                    <div class="score">
+                        <span>@((int)Match.ScoreA)</span>
+                        <span class="score-sep">:</span>
+                        <span>@((int)Match.ScoreB)</span>
+                    </div>
+                    <div class="clock @(Session.IsCurrentMatchRunning ? "clock-running" : "")">@FormatTime(Session.CurrentTime)</div>
+                </div>
+
+                <div class="team team-b">
+                    <img src="@_logoB" alt="" class="team-logo" />
+                    <div class="team-name" title="@Match.NameTeamB">@Match.NameTeamB</div>
+                </div>
+            </div>
+
+            @* Tore / Zeitstrafen je Team *@
+            <div class="row g-3 mt-1">
+                <div class="col-6">
+                    <div class="d-flex gap-1 flex-wrap justify-content-center">
+                        <button class="btn btn-success btn-sm" @onclick="() => Session.AddGoal(true)">+ Tor</button>
+                        <button class="btn btn-outline-success btn-sm" @onclick="() => Session.RemoveGoal(true)">− Tor</button>
+                        <button class="btn btn-warning btn-sm" @onclick="() => Session.AddTimePenalty(true)">+ 2 Min</button>
+                        <button class="btn btn-outline-warning btn-sm" @onclick="() => Session.RemoveTimePenalty(true)">− 2 Min</button>
+                    </div>
+                    <div class="penalties justify-content-center">
+                        @foreach (var p in Penalties(Match.ActiveTimePenaltiesTeamA))
+                        {
+                            <span class="badge text-bg-warning font-monospace">⏱ @FormatTime(p.RemainingPenaltyTime)</span>
+                        }
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="d-flex gap-1 flex-wrap justify-content-center">
+                        <button class="btn btn-success btn-sm" @onclick="() => Session.AddGoal(false)">+ Tor</button>
+                        <button class="btn btn-outline-success btn-sm" @onclick="() => Session.RemoveGoal(false)">− Tor</button>
+                        <button class="btn btn-warning btn-sm" @onclick="() => Session.AddTimePenalty(false)">+ 2 Min</button>
+                        <button class="btn btn-outline-warning btn-sm" @onclick="() => Session.RemoveTimePenalty(false)">− 2 Min</button>
+                    </div>
+                    <div class="penalties justify-content-center">
+                        @foreach (var p in Penalties(Match.ActiveTimePenaltiesTeamB))
+                        {
+                            <span class="badge text-bg-warning font-monospace">⏱ @FormatTime(p.RemainingPenaltyTime)</span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <hr />
+
+            @* Spielablauf *@
+            <div class="d-flex flex-wrap gap-2 justify-content-center">
+                <div class="btn-group" role="group" aria-label="Spielablauf">
+                    <button class="btn btn-success" @onclick="Session.StartMatch">▶ Start</button>
+                    <button class="btn btn-outline-secondary" @onclick="Session.PauseMatch">⏸ Pause</button>
+                    <button class="btn btn-outline-secondary" @onclick="Session.ContinueMatch">⏯ Weiter</button>
+                    <button class="btn btn-outline-danger" @onclick="Session.StopMatch">⏹ Stop</button>
+                </div>
+                <div class="btn-group" role="group" aria-label="Werkzeuge">
+                    <button class="btn btn-outline-primary" @onclick="Session.SetMatchTo5s" title="Restzeit des laufenden Spiels auf 5 Sekunden setzen">⏩ 5 s</button>
+                    <button class="btn btn-outline-primary" @onclick="Session.SimulateCurrentMatch">🎲 Simulieren</button>
+                    <button class="btn btn-primary" @onclick="Session.NextMatch">Nächstes Spiel ➜</button>
+                </div>
+            </div>
+
+            @* Ergebnis direkt setzen *@
+            <div class="result-row mt-3">
+                <span class="small text-muted me-1">Ergebnis setzen</span>
+                <input type="number" min="0" class="form-control form-control-sm result-input" @bind="Session.ResultInputA" />
+                <span class="fw-bold">:</span>
+                <input type="number" min="0" class="form-control form-control-sm result-input" @bind="Session.ResultInputB" />
+                <button class="btn btn-dark btn-sm" @onclick="Session.ApplyResult">Übernehmen</button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private Match? Match => Session.CurrentMatch;
+
+    private string _logoA => TeamLogos.GetSrc(Match != null && Match.HasTeamA() ? Match.TeamA : null);
+    private string _logoB => TeamLogos.GetSrc(Match != null && Match.HasTeamB() ? Match.TeamB : null);
+
+    private string StateBadgeClass => Match switch
+    {
+        null => "text-bg-secondary",
+        { IsFinished: true } => "text-bg-dark",
+        { IsLive: true } => "text-bg-danger",
+        _ => "text-bg-secondary",
+    };
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Session.TimeChanged += OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private static IEnumerable<TimePenalty> Penalties(TimePenaltyList? list)
+        => list ?? Enumerable.Empty<TimePenalty>();
+
+    private static string FormatTime(TimeSpan t)
+        => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
+
+    public void Dispose()
+    {
+        Session.Changed -= OnChanged;
+        Session.TimeChanged -= OnChanged;
+    }
+}

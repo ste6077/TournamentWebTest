@@ -25,9 +25,9 @@ namespace TournamentWebTest.Services
         public void CreateTournament(TournamentMode mode)
         {
             if (mode == TournamentMode.Bwk2026)
-                CreateArenaCup2026();
+                CreateArenaCup2027();
             else if (mode == TournamentMode.HartmutLayerCup2026)
-                CreateHartmutLayerCup2026();
+                CreateHartmutLayerCup2027();
             else if (mode == TournamentMode.AllianzCup2027)
                 CreateAllianzJuniorCup2027();
         }
@@ -42,11 +42,29 @@ namespace TournamentWebTest.Services
         }
 
         /// <summary>
+        /// Arena Cup erstellen
+        /// </summary>
+        public void CreateArenaCup2027()
+        {
+            if (!CreateTournament(Wizard.GetBwk2027Tournament))
+                return;
+        }
+
+        /// <summary>
         /// Hartmut Layer Cup erstellen
         /// </summary>
         public void CreateHartmutLayerCup2026()
         {
             if (!CreateTournament(Wizard.GetHartmutLayer2026))
+                return;
+        }
+
+        /// <summary>
+        /// Hartmut Layer Cup erstellen
+        /// </summary>
+        public void CreateHartmutLayerCup2027()
+        {
+            if (!CreateTournament(Wizard.GetHartmutLayer2027))
                 return;
         }
 

@@ -1,119 +1,160 @@
 ﻿using Microsoft.AspNetCore.Components;
 using System.Net.Http.Json;
-using System.Text.Json;
 using TournamentLibrary.Teams;
 
 namespace TournamentWebTest.Services
 {
+    /// <summary>
+    /// Lädt die Teams aus wwwroot/Data/Teams genau einmal pro App-Sitzung.
+    /// Der Ladevorgang ist statisch, damit alle Instanzen (auch per "new" erzeugte) denselben Task teilen.
+    /// </summary>
     public class TeamService
     {
+        private const string TeamsFolder = "Data/Teams";
+        private const int MaxParallelDownloads = 6;
+
         private readonly HttpClient _http;
         private readonly NavigationManager _navigationManager;
 
-        public static bool IsLoaded { get; private set; } = false;
+        private static readonly object _lock = new();
+        private static Task<List<Team>>? _loadTask;
+
+        #region Status
+
+        /// <summary>Alle Teams geladen</summary>
+        public static bool IsLoaded { get; private set; }
+
+        /// <summary>Ladevorgang läuft</summary>
+        public static bool IsLoading { get; private set; }
+
+        /// <summary>Anzahl bereits geladener Dateien</summary>
+        public static int LoadedCount => _loadedCount;
+        private static int _loadedCount;
+
+        /// <summary>Anzahl Dateien laut index.json</summary>
+        public static int TotalCount { get; private set; }
+
+        /// <summary>Fehlertext, falls die Teamliste nicht geladen werden konnte</summary>
+        public static string? LoadError { get; private set; }
+
+        /// <summary>Fortschritt 0..100</summary>
+        public static int ProgressPercent => TotalCount == 0 ? 0 : (int)Math.Round(LoadedCount * 100.0 / TotalCount);
+
+        /// <summary>Wird bei jeder Fortschrittsänderung ausgelöst</summary>
+        public static event Action? LoadStateChanged;
 
         public static List<Team> Teams { get; private set; } = new();
-        private object _lock = new object();
+
+        #endregion
 
         public TeamService(HttpClient http, NavigationManager navigationManager)
         {
-            Console.WriteLine("TeamService loading...");
             _http = http;
             _navigationManager = navigationManager;
         }
 
-        public async Task<List<Team>> LoadTeamsAsync()
+        /// <summary>
+        /// Startet den Ladevorgang (falls noch nicht gestartet) und liefert immer denselben Task.
+        /// </summary>
+        public Task<List<Team>> EnsureLoadedAsync()
         {
-            if (IsLoaded) return Teams;
-
-            var tmpTeams = new List<Team>();
-
-            try
-            {
-                // WICHTIG: kein führender Slash
-                var indexPath = "Data/Teams/index.json";
-
-                var filenames = await _http.GetFromJsonAsync<List<string>>(indexPath);
-                if (filenames == null) return new List<Team>();
-
-                foreach (var file in filenames)
-                {
-                    try
-                    {
-                        var json = await _http.GetStringAsync($"Data/Teams/{file}");
-                        var teamFile = TournamentLibrary.Utilities.JsonConverter.Deserialize<TournamentLibrary.Teams.File>(json);
-                        var team = teamFile.GetTeam(file);
-                        team.Base64LogoBig = teamFile.Base64LogoBig;
-                        if (team != null) tmpTeams.Add(team);
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"Fehler beim Laden von {file}: {ex.Message}");
-                    }
-                }
-
-                IsLoaded = true;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Fehler beim Laden der Teamliste: {ex.Message}");
-            }
-
             lock (_lock)
             {
-                Teams.Clear();
-                Teams.AddRange(tmpTeams);
-                Console.WriteLine($"Teams geladen: {tmpTeams.Count}");
-                return Teams;
+                // Nach einem Fehler erneut versuchen dürfen
+                if (_loadTask == null || (_loadTask.IsCompleted && !IsLoaded))
+                {
+                    _loadTask = LoadInternalAsync();
+                }
+                return _loadTask;
             }
         }
 
-        public async Task<List<Team>> LoadTeamsAsync1()
+        /// <summary>
+        /// Kompatibilität zu bestehendem Code
+        /// </summary>
+        public Task<List<Team>> LoadTeamsAsync() => EnsureLoadedAsync();
+
+        private async Task<List<Team>> LoadInternalAsync()
         {
-            if (IsLoaded)
-                return Teams;
-            var tmpTeams = new List<Team>();
+            IsLoading = true;
+            LoadError = null;
+            Interlocked.Exchange(ref _loadedCount, 0);
+            TotalCount = 0;
+            Notify();
+
             try
             {
-                Console.WriteLine($"Teams laden...");
-                string basePath = _navigationManager.BaseUri.Contains("github.io") ? "TournamentWebTest/" : "";
-                var indexPath = _navigationManager.BaseUri.Contains("github.io") ? $"{basePath}data/teams/index.json" : $"/Data/Teams/index.json";
-                Console.WriteLine($"Pfad: {indexPath}");
-                var filenames = await _http.GetFromJsonAsync<List<string>>(indexPath);
-                if (filenames == null)
+                // WICHTIG: kein führender Slash, damit es auch unter /TournamentWebTest/ (GitHub Pages) funktioniert
+                var filenames = await _http.GetFromJsonAsync<List<string>>($"{TeamsFolder}/index.json");
+                if (filenames == null || filenames.Count == 0)
                 {
-                    Console.WriteLine($"Keine Teams gefunden: {indexPath}");
-                    return new List<Team>();
+                    LoadError = "index.json enthält keine Teams.";
+                    return Teams;
                 }
 
-                foreach (var file in filenames)
+                TotalCount = filenames.Count;
+                Notify();
+
+                var results = new Team?[filenames.Count];
+                using var throttler = new SemaphoreSlim(MaxParallelDownloads);
+
+                var tasks = filenames.Select(async (file, index) =>
                 {
+                    await throttler.WaitAsync();
                     try
                     {
-                        var json = await _http.GetStringAsync($"{basePath}data/teams/{file}");
-                        var team = TournamentLibrary.Utilities.JsonConverter.Deserialize<TournamentLibrary.Teams.File>(json).GetTeam(file);
-                        if (team != null)
-                            tmpTeams.Add(team);
+                        results[index] = await LoadTeamFileAsync(file);
                     }
-                    catch (Exception ex)
+                    finally
                     {
-                        Console.WriteLine($"Fehler beim Laden von {file}: {ex.Message}");
+                        throttler.Release();
+                        Interlocked.Increment(ref _loadedCount);
+                        Notify();
                     }
-                }
+                });
+
+                await Task.WhenAll(tasks);
+
+                var loaded = results.Where(t => t != null).Cast<Team>().ToList();
+                Teams.Clear();
+                Teams.AddRange(loaded);
                 IsLoaded = true;
+                Console.WriteLine($"Teams geladen: {loaded.Count}/{filenames.Count}");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Fehler beim Laden der Teamliste: {ex.Message}");
+                LoadError = $"Fehler beim Laden der Teamliste: {ex.Message}";
+                Console.WriteLine(LoadError);
+            }
+            finally
+            {
+                IsLoading = false;
+                Notify();
             }
 
-            lock(_lock)
+            return Teams;
+        }
+
+        private async Task<Team?> LoadTeamFileAsync(string file)
+        {
+            try
             {
-                Teams.Clear();
-                Teams.AddRange(tmpTeams);
-                Console.WriteLine($"Teams geladen: {tmpTeams.Count}");
-                return Teams;
+                var json = await _http.GetStringAsync($"{TeamsFolder}/{Uri.EscapeDataString(file)}");
+                var teamFile = TournamentLibrary.Utilities.JsonConverter.Deserialize<TournamentLibrary.Teams.File>(json);
+                var team = teamFile?.GetTeam(file);
+                if (team != null)
+                {
+                    team.Base64LogoBig = teamFile!.Base64LogoBig;
+                }
+                return team;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Fehler beim Laden von {file}: {ex.Message}");
+                return null;
             }
         }
+
+        private static void Notify() => LoadStateChanged?.Invoke();
     }
 }

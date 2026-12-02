@@ -1,0 +1,328 @@
+@page "/simulation-pro"
+@using TournamentLibrary
+@using TournamentLibrary.Types
+@using TournamentWebTest.Components
+@using TournamentWebTest.Components.Simulation
+@using TournamentWebTest.Model
+@using TournamentWebTest.Services
+@implements IDisposable
+@inject SimulationSessionService Session
+@inject IBackupFileService Backup
+
+<PageTitle>Simulation</PageTitle>
+
+@* ===== Kopfleiste ===== *@
+<div class="sim-toolbar">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        <div class="me-auto">
+            <div class="small text-muted">Turnier</div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="h5 mb-0">@(Session.Tournament?.Name ?? "Kein Turnier geladen")</span>
+                <span class="badge rounded-pill @StatusBadgeClass">@StatusText</span>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <select class="form-select form-select-sm w-auto" @bind="Session.SelectedMode" disabled="@_busy">
+                @foreach (var mode in SimulationSessionService.AvailableModes)
+                {
+                    <option value="@mode">@ModeLabel(mode)</option>
+                }
+            </select>
+
+            <TeamsLoadedGate>
+                <Content Context="teamsLoaded">
+                    <button class="btn btn-primary btn-sm"
+                            disabled="@(!teamsLoaded || _busy)"
+                            title="@(teamsLoaded ? "Neues Turnier erstellen" : "Teams werden noch geladen")"
+                            @onclick="CreateTournament">
+                        @if (!teamsLoaded)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                            <span>Teams laden… @TeamService.ProgressPercent%</span>
+                        }
+                        else
+                        {
+                            <span>＋ Erstellen</span>
+                        }
+                    </button>
+                </Content>
+            </TeamsLoadedGate>
+
+            <label class="btn btn-outline-secondary btn-sm mb-0 @(_busy ? "disabled" : "")" title="Turnier aus JSON-Datei laden">
+                @if (_busy)
+                {
+                    <span class="spinner-border spinner-border-sm me-1"></span>
+                }
+                Laden
+                <InputFile OnChange="LoadTournament" accept="application/json,.json" class="d-none" />
+            </label>
+
+            <button class="btn btn-outline-secondary btn-sm" disabled="@(!Session.HasTournament)" @onclick="SaveTournament">Speichern</button>
+        </div>
+    </div>
+
+    @if (Session.HasTournament)
+    {
+        <div class="d-flex align-items-center gap-2 mt-2">
+            <div class="progress flex-grow-1" style="height: 6px;">
+                <div class="progress-bar bg-success" style="width:@(Session.ProgressPercent)%"></div>
+            </div>
+            <span class="small text-muted text-nowrap">@Session.MatchesFinished / @Session.MatchesTotal Spiele</span>
+        </div>
+    }
+
+    <ul class="nav nav-pills sim-tabs mt-3">
+        @foreach (var tab in Tabs)
+        {
+            <li class="nav-item">
+                <button class="nav-link @(Session.ActiveTab == tab.Key ? "active" : "")" @onclick="() => Session.ActiveTab = tab.Key">@tab.Label</button>
+            </li>
+        }
+    </ul>
+</div>
+
+@if (!Session.HasTournament)
+{
+    <div class="empty-state">
+        <div class="display-6 mb-2">🏆</div>
+        <h2 class="h5">Noch kein Turnier</h2>
+        <p class="text-muted mb-3">Wähle oben einen Modus und klicke auf <b>Erstellen</b> – oder lade ein gespeichertes Turnier.</p>
+        <div class="mx-auto" style="max-width: 420px;">
+            <TeamsLoadedGate>
+                <span class="text-success small">✔ @TeamService.Teams.Count Teams geladen</span>
+            </TeamsLoadedGate>
+        </div>
+    </div>
+}
+else
+{
+    @switch (Session.ActiveTab)
+    {
+        case "live":
+            <div class="row g-3">
+                <div class="col-12 col-xl-8">
+                    <LiveMatchCard />
+
+                    @if (Session.CurrentGroupTable is { } liveGroup)
+                    {
+                        <div class="mt-3">
+                            <GroupStandings Group="liveGroup" TeamColors="Session.TeamColors" LiveMatch="Session.CurrentMatch" />
+                        </div>
+                    }
+
+                    <div class="card shadow-sm border-0 mt-3">
+                        <div class="card-header bg-white fw-semibold">Nächste Spiele</div>
+                        <div class="card-body p-2">
+                            <ScheduleView Matches="UpcomingMatches" TeamColors="Session.TeamColors" CurrentMatch="Session.CurrentMatch" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-xl-4">
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header bg-white fw-semibold">Schnellsimulation</div>
+                        <div class="card-body d-grid gap-2">
+                            <button class="btn btn-outline-primary" disabled="@(Session.CurrentMatch == null)" @onclick="Session.SimulateCurrentMatch">🎲 Aktuelles Spiel</button>
+                            <button class="btn btn-outline-primary" disabled="@(!Session.CanSimulateStage1)" title="@(Session.CanSimulateStage1 ? "" : "Stage 1 beendet oder Stage 2 / Playoffs bereits gestartet")" @onclick="Session.SimulateStage1">Stage 1 simulieren</button>
+                            @if (Session.HasGroupStage2)
+                            {
+                                <button class="btn btn-outline-primary" disabled="@(!Session.CanSimulateStage2)" title="@(Session.CanSimulateStage2 ? "" : "Stage 1 noch nicht beendet oder Playoffs bereits gestartet")" @onclick="Session.SimulateStage2">Stage 2 simulieren</button>
+                            }
+                            <button class="btn btn-outline-primary" disabled="@(!Session.CanSimulatePlayoffs)" title="@(Session.CanSimulatePlayoffs ? "" : "Gruppenphase noch nicht beendet oder Playoffs bereits fertig")" @onclick="Session.SimulatePlayoffs">Playoffs simulieren</button>
+                            <button class="btn btn-danger" disabled="@Session.IsTournamentFinished" @onclick="Session.SimulateToEnd">⏭ Bis zum Ende simulieren</button>
+                        </div>
+                    </div>
+
+                    <div class="card shadow-sm border-0 mt-3">
+                        <div class="card-header bg-white d-flex align-items-center">
+                            <span class="fw-semibold">Ereignisse</span>
+                            <button class="btn btn-link btn-sm ms-auto p-0" @onclick="Session.ClearLog">Leeren</button>
+                        </div>
+                        <ul class="list-group list-group-flush event-log">
+                            @if (!Session.Log.Any())
+                            {
+                                <li class="list-group-item small text-muted">Noch keine Ereignisse.</li>
+                            }
+                            @foreach (var entry in Session.Log)
+                            {
+                                <li class="list-group-item small d-flex gap-2">
+                                    <span class="text-muted font-monospace">@entry.Timestamp.ToString("HH:mm:ss")</span>
+                                    <span class="log-dot bg-@entry.Level"></span>
+                                    <span>@entry.Text</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            break;
+
+        case "schedule":
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white">
+                    <div class="btn-group btn-group-sm" role="group">
+                        @foreach (var f in ScheduleFilters)
+                        {
+                            <button class="btn @(Session.ScheduleFilter == f.Key ? "btn-primary" : "btn-outline-primary")" @onclick="() => Session.ScheduleFilter = f.Key">
+                                @f.Label <span class="badge text-bg-light ms-1">@f.Schedule.MatchEntries.Count</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="card-body p-2">
+                    <ScheduleView Matches="ActiveSchedule.MatchEntries" TeamColors="Session.TeamColors" CurrentMatch="Session.CurrentMatch" />
+                </div>
+            </div>
+            break;
+
+        case "tables":
+            <h2 class="section-title">Gruppenphase 1</h2>
+            <div class="table-grid">
+                @foreach (var table in Session.TablesStage1)
+                {
+                    <GroupStandings Group="table" TeamColors="Session.TeamColors" LiveMatch="Session.CurrentMatch" />
+                }
+            </div>
+            @if (Session.TablesStage2.Any())
+            {
+                <h2 class="section-title mt-4">Gruppenphase 2</h2>
+                <div class="table-grid">
+                    @foreach (var table in Session.TablesStage2)
+                    {
+                        <GroupStandings Group="table" TeamColors="Session.TeamColors" LiveMatch="Session.CurrentMatch" />
+                    }
+                </div>
+            }
+            break;
+
+        case "final":
+            <div class="card shadow-sm border-0" style="max-width: 640px;">
+                <div class="card-body">
+                    @if (!Session.IsTournamentFinished)
+                    {
+                        <div class="alert alert-info py-2 small">Das Turnier ist noch nicht beendet – die Tabelle ist vorläufig.</div>
+                    }
+                    <FinalStandings Entries="@Session.FinalTable" TeamColors="@Session.TeamColors" />
+                </div>
+            </div>
+            break;
+    }
+}
+
+@code {
+    private bool _busy;
+
+    private static readonly (string Key, string Label)[] Tabs =
+    {
+        ("live", "Live"),
+        ("schedule", "Spielplan"),
+        ("tables", "Tabellen"),
+        ("final", "Abschluss"),
+    };
+
+    private IEnumerable<(string Key, string Label, WebSchedule Schedule)> ScheduleFilters
+    {
+        get
+        {
+            yield return ("all", "Gesamt", Session.ScheduleFull);
+            yield return ("stage1", "Stage 1", Session.ScheduleStage1);
+            if (Session.HasGroupStage2)
+                yield return ("stage2", "Stage 2", Session.ScheduleStage2);
+            yield return ("playoffs", "Playoffs", Session.SchedulePlayoffs);
+        }
+    }
+
+    private WebSchedule ActiveSchedule => Session.ScheduleFilter switch
+    {
+        "stage1" => Session.ScheduleStage1,
+        "stage2" => Session.ScheduleStage2,
+        "playoffs" => Session.SchedulePlayoffs,
+        _ => Session.ScheduleFull,
+    };
+
+    /// <summary>
+    /// Aktuelles Spiel + die nächsten offenen Spiele
+    /// </summary>
+    private IEnumerable<MatchEntry> UpcomingMatches =>
+        Session.ScheduleFull.MatchEntries
+            .Where(m => !m.IsFinished || m.MatchLink == Session.CurrentMatch)
+            .Take(6);
+
+    private string StatusText
+    {
+        get
+        {
+            var t = Session.Tournament;
+            if (t == null) return "Bereit";
+            if (Session.IsTournamentFinished) return "Beendet";
+            return t.Status switch
+            {
+                TournamentStatus.GroupStage1 => "Gruppenphase 1",
+                TournamentStatus.GroupStage2 => "Gruppenphase 2",
+                TournamentStatus.Playoffs => "Playoffs",
+                _ => "Beendet",
+            };
+        }
+    }
+
+    private string StatusBadgeClass => Session.Tournament == null
+        ? "text-bg-secondary"
+        : Session.IsTournamentFinished ? "text-bg-dark" : "text-bg-success";
+
+    private static string ModeLabel(TournamentMode mode) => mode switch
+    {
+        TournamentMode.Bwk2026 => "BWK Arena Cup 2027",
+        TournamentMode.HartmutLayerCup2026 => "Hartmut Layer Cup 2027",
+        TournamentMode.AllianzCup2027 => "Allianz Junior Cup 2027",
+        _ => mode.ToString(),
+    };
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+
+    private void CreateTournament()
+    {
+        if (Session.CreateTournament())
+            Session.ActiveTab = "live";
+    }
+
+    private async Task LoadTournament(InputFileChangeEventArgs e)
+    {
+        _busy = true;
+        StateHasChanged();
+        try
+        {
+            // Kurz an den Browser abgeben, damit der Spinner sichtbar wird
+            await Task.Yield();
+            var tourFile = await Backup.LoadAsync<TournamentFileComplete>(e.File, 50 * 1024 * 1024);
+            var tournament = tourFile?.GetTournament();
+            if (!Session.SetTournament(tournament, e.File.Name))
+                Console.WriteLine("Turnier konnte nicht geladen werden.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Fehler beim Laden des Turniers: {ex.Message}");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveTournament()
+    {
+        var tournament = Session.Tournament;
+        if (tournament == null)
+            return;
+
+        var file = new TournamentFileComplete(tournament);
+        await Backup.SaveAsync(file, $"{tournament.Name} {DateTime.Now:HH-mm-ss}.json");
+    }
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

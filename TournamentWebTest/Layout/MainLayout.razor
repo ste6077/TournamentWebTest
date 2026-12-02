@@ -1,12 +1,46 @@
 ﻿@inherits LayoutComponentBase
+@using TournamentWebTest.Services
+@implements IDisposable
+@inject TeamService TeamService
+
 <div class="page">
     <div class="sidebar">
         <NavMenu />
     </div>
 
     <main>
+        @if (!TeamService.IsLoaded)
+        {
+            <div class="teams-loading-bar">
+                @if (TeamService.LoadError != null && !TeamService.IsLoading)
+                {
+                    <span class="text-danger">@TeamService.LoadError</span>
+                }
+                else
+                {
+                    <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+                    <span>Teams werden geladen… @TeamService.LoadedCount / @TeamService.TotalCount</span>
+                    <div class="progress flex-grow-1" style="height: 4px;">
+                        <div class="progress-bar" style="width:@(TeamService.ProgressPercent)%"></div>
+                    </div>
+                }
+            </div>
+        }
         <article class="content px-4">
             @Body
         </article>
     </main>
 </div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        TeamService.LoadStateChanged += OnLoadStateChanged;
+        // Laden direkt beim App-Start anstoßen – egal welche Seite zuerst aufgerufen wird
+        _ = TeamService.EnsureLoadedAsync();
+    }
+
+    private void OnLoadStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => TeamService.LoadStateChanged -= OnLoadStateChanged;
+}

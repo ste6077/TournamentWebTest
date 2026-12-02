@@ -1,0 +1,65 @@
+@using TournamentWebTest.Services
+@implements IDisposable
+@inject TeamService TeamService
+
+@*
+    Gibt Inhalte erst frei, wenn die Teams geladen sind.
+    - ChildContent: wird erst nach dem Laden angezeigt (vorher Fortschrittskarte)
+    - Content: wird immer angezeigt und bekommt "isLoaded" übergeben (z.B. für disabled Buttons)
+*@
+
+@if (Content != null)
+{
+    @Content(TeamService.IsLoaded)
+}
+else if (TeamService.IsLoaded)
+{
+    @ChildContent
+}
+else if (!HideProgress)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            @if (TeamService.LoadError != null && !TeamService.IsLoading)
+            {
+                <div class="text-danger fw-semibold mb-2">@TeamService.LoadError</div>
+                <button class="btn btn-sm btn-outline-danger" @onclick="Retry">Erneut versuchen</button>
+            }
+            else
+            {
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+                    <span class="fw-semibold">Teams werden geladen…</span>
+                    <span class="text-muted small ms-auto">@TeamService.LoadedCount / @TeamService.TotalCount</span>
+                </div>
+                <div class="progress" style="height: 6px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated"
+                         style="width:@(TeamService.ProgressPercent)%"></div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Inhalt, der erst nach dem Laden angezeigt wird</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Inhalt, der immer angezeigt wird und den Ladezustand erhält</summary>
+    [Parameter] public RenderFragment<bool>? Content { get; set; }
+
+    /// <summary>Keine Fortschrittskarte anzeigen</summary>
+    [Parameter] public bool HideProgress { get; set; }
+
+    protected override void OnInitialized()
+    {
+        TeamService.LoadStateChanged += OnLoadStateChanged;
+        _ = TeamService.EnsureLoadedAsync();
+    }
+
+    private void OnLoadStateChanged() => InvokeAsync(StateHasChanged);
+
+    private Task Retry() => TeamService.EnsureLoadedAsync();
+
+    public void Dispose() => TeamService.LoadStateChanged -= OnLoadStateChanged;
+}

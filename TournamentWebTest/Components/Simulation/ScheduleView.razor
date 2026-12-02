@@ -1,0 +1,76 @@
+@using TournamentLibrary.Matches
+@using TournamentLibrary.Teams
+@using TournamentWebTest.Model
+
+@if (!Matches.Any())
+{
+    <div class="text-muted small py-3 text-center">Keine Spiele vorhanden.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle schedule-table mb-0">
+            <thead>
+                <tr>
+                    <th class="text-muted">Nr</th>
+                    <th class="text-muted">Gruppe</th>
+                    <th class="text-end text-muted">Team A</th>
+                    <th class="text-center text-muted">Ergebnis</th>
+                    <th class="text-muted">Team B</th>
+                    <th class="text-muted">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Matches)
+                {
+                    var isCurrent = CurrentMatch != null && m.MatchLink == CurrentMatch;
+                    <tr class="@(isCurrent ? "row-current" : m.IsFinished ? "row-finished" : "")">
+                        <td class="fw-semibold">@m.GameNumber</td>
+                        <td><span class="badge text-bg-light">@m.Group</span></td>
+                        <td class="text-end">
+                            @m.NameTeamA
+                            <span class="team-dot" style="background:@GetColor(m.TeamA)"></span>
+                        </td>
+                        <td class="text-center font-monospace fw-bold">
+                            @if (m.IsFinished || (m.MatchLink?.IsLive ?? false))
+                            {
+                                @($"{m.ScoreA} : {m.ScoreB}")
+                            }
+                            else
+                            {
+                                <span class="text-muted">– : –</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="team-dot" style="background:@GetColor(m.TeamB)"></span>
+                            @m.NameTeamB
+                        </td>
+                        <td>
+                            @if (isCurrent)
+                            {
+                                <span class="badge text-bg-danger">Aktuell</span>
+                            }
+                            else if (m.IsFinished)
+                            {
+                                <span class="badge text-bg-secondary">Beendet</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-light">Offen</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<MatchEntry> Matches { get; set; } = Array.Empty<MatchEntry>();
+    [Parameter] public Dictionary<Team, string> TeamColors { get; set; } = new();
+    [Parameter] public Match? CurrentMatch { get; set; }
+
+    private string GetColor(Team? team)
+        => team != null && TeamColors.TryGetValue(team, out var c) ? c : "transparent";
+}

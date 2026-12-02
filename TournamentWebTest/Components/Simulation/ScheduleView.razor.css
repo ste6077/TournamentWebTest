@@ -1,0 +1,30 @@
+.schedule-table th {
+    font-size: .75rem;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    font-weight: 600;
+    border-bottom-width: 1px;
+}
+
+.schedule-table td {
+    font-size: .9rem;
+}
+
+.team-dot {
+    display: inline-block;
+    width: .65rem;
+    height: .65rem;
+    border-radius: 50%;
+    margin: 0 .35rem;
+    vertical-align: middle;
+    border: 1px solid rgba(0, 0, 0, .1);
+}
+
+.row-finished td {
+    color: #6c757d;
+}
+
+.row-current td {
+    background: #fff3cd;
+    font-weight: 600;
+}

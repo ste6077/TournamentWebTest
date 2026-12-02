@@ -1,0 +1,79 @@
+@using TournamentLibrary.Matches
+@using TournamentLibrary.Teams
+@using TournamentWebTest.Model
+@using TournamentWebTest.Utilities
+
+<div class="standings @(IsLive ? "standings-live" : "")">
+    <div class="standings-header">
+        <span class="standings-title">@Group.Name</span>
+        @if (IsLive)
+        {
+            <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+        }
+        <span class="standings-meta">@FinishedMatches / @TotalMatches Spiele</span>
+    </div>
+
+    <div class="standings-scroll">
+        <table class="standings-table">
+            <thead>
+                <tr>
+                    <th class="text-center w-place">#</th>
+                    <th>Team</th>
+                    <th class="text-center w-num" title="Spiele">Sp</th>
+                    <th class="text-center col-wdl w-wdl" title="Siege - Unentschieden - Niederlagen">S‑U‑N</th>
+                    <th class="text-center col-goals w-goals" title="Tore">Tore</th>
+                    <th class="text-center w-num" title="Tordifferenz">Diff</th>
+                    <th class="text-center th-pts w-pts" title="Punkte">Pkt</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var e in Group.Entries)
+                {
+                    var live = IsLiveTeam(e.Team);
+                    <tr class="@(live ? "row-live" : "")">
+                        <td class="text-center">
+                            <span class="place place-@(Math.Min(e.Place, 4))">@e.Place</span>
+                        </td>
+                        <td>
+                            <div class="team-cell">
+                                <span class="color-bar" style="background:@GetColor(e.Team)"></span>
+                                <img class="team-logo" src="@TeamLogos.GetSrc(e.Team)" alt="" loading="lazy" />
+                                <span class="team-name" title="@e.Name">@e.Name</span>
+                                @if (live)
+                                {
+                                    <span class="live-dot ms-1" title="Spielt gerade"></span>
+                                }
+                            </div>
+                        </td>
+                        <td class="text-center">@e.Played</td>
+                        <td class="text-center col-wdl text-muted">@e.Wins‑@e.Draws‑@e.Losses</td>
+                        <td class="text-center col-goals font-monospace">@e.GoalsText</td>
+                        <td class="text-center diff @(e.GoalDifference > 0 ? "pos" : e.GoalDifference < 0 ? "neg" : "")">
+                            @(e.GoalDifference > 0 ? $"+{e.GoalDifference}" : e.GoalDifference.ToString())
+                        </td>
+                        <td class="text-center pts">@e.Points</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WebGroup Group { get; set; } = new();
+    [Parameter] public Dictionary<Team, string> TeamColors { get; set; } = new();
+
+    /// <summary>Aktuelles Spiel – dessen Teams werden hervorgehoben</summary>
+    [Parameter] public Match? LiveMatch { get; set; }
+
+    private bool IsLive => LiveMatch != null && LiveMatch.HasGroup && LiveMatch.Group == Group.Group;
+
+    private int TotalMatches => Group.Group?.Fixtures?.Count ?? 0;
+    private int FinishedMatches => Group.Group?.Fixtures?.Count(m => m.IsFinished) ?? 0;
+
+    private bool IsLiveTeam(Team? team)
+        => IsLive && team != null && (team == LiveMatch!.TeamA || team == LiveMatch.TeamB);
+
+    private string GetColor(Team? team)
+        => team != null && TeamColors.TryGetValue(team, out var c) ? c : "transparent";
+}

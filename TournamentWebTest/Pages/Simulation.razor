@@ -36,7 +36,13 @@
             </option>
         }
     </select>
-    <button class="btn btn-primary" @onclick="@(() => CreateTournament())">Turnier erstellen</button>
+    <TeamsLoadedGate>
+        <Content Context="teamsLoaded">
+            <button class="btn btn-primary" disabled="@(!teamsLoaded)" @onclick="@(() => CreateTournament())">
+                @(teamsLoaded ? "Turnier erstellen" : "Teams werden geladen…")
+            </button>
+        </Content>
+    </TeamsLoadedGate>
     <span class="fw-bold">Status Turnier:</span>
     <span class="form-label mb-1" style="width: 90px;">@TournamentStatus</span>
 </details>

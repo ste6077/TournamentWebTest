@@ -1,4 +1,4 @@
-﻿@page "/arenacup2026test"
+﻿@page "/arenacup2027test"
 @using System.ComponentModel.DataAnnotations;
 @using TournamentLibrary.Goals
 @using TournamentLibrary.Tables
@@ -11,7 +11,7 @@
 @using TournamentLibrary.Groups;
 @using Microsoft.AspNetCore.Components.Forms
 @inject IBackupFileService Backup
-@inject ArenaCup2026TestService TestService
+@inject ArenaCup2027TestService TestService
 
 <button class="btn btn-primary" @onclick="SaveMatches">Matches Backup herunterladen</button>
 <InputFile OnChange="LoadMatches" accept="application/json" />

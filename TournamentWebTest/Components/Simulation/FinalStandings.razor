@@ -1,0 +1,41 @@
+@using TournamentLibrary.Teams
+@using TournamentWebTest.Model
+@using TournamentWebTest.Utilities
+
+@if (!Entries.Any())
+{
+    <div class="text-muted small text-center py-3">Noch keine Abschlusstabelle vorhanden.</div>
+}
+else
+{
+    <div class="podium">
+        @foreach (var e in Entries.Where(e => e.Position <= 3).OrderBy(e => e.Position))
+        {
+            <div class="podium-item podium-@e.Position">
+                <span class="medal">@e.Position</span>
+                <img class="podium-logo" src="@TeamLogos.GetSrc(e.Team)" alt="" />
+                <div class="podium-name" title="@e.TeamName">@e.TeamName</div>
+            </div>
+        }
+    </div>
+
+    <ul class="final-list">
+        @foreach (var e in Entries.Where(e => e.Position > 3).OrderBy(e => e.Position))
+        {
+            <li>
+                <span class="final-place">@e.Position.</span>
+                <span class="color-bar" style="background:@GetColor(e.Team)"></span>
+                <img class="final-logo" src="@TeamLogos.GetSrc(e.Team)" alt="" loading="lazy" />
+                <span class="final-name" title="@e.TeamName">@e.TeamName</span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<FinalTableItem> Entries { get; set; } = Array.Empty<FinalTableItem>();
+    [Parameter] public Dictionary<Team, string> TeamColors { get; set; } = new();
+
+    private string GetColor(Team? team)
+        => team != null && TeamColors.TryGetValue(team, out var c) ? c : "transparent";
+}
